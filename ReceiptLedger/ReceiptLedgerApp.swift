@@ -1,10 +1,12 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct ReceiptLedgerApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ExpenseListView()
         }
+        .modelContainer(for: Expense.self)
     }
 }

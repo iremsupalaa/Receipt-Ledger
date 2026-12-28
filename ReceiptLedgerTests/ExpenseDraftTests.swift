@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+@testable import ReceiptLedger
+
+@MainActor
+struct ExpenseDraftTests {
+    private func draft(merchant: String = "Bakkal", total: String = "120,00", vat: String = "") -> ExpenseDraft {
+        var draft = ExpenseDraft()
+        draft.merchant = merchant
+        draft.totalText = total
+        draft.vatText = vat
+        return draft
+    }
+
+    @Test("Boş taslak kaydedilemez")
+    func emptyDraft() {
+        #expect(ExpenseDraft().problems == [.missingMerchant, .missingTotal])
+        #expect(ExpenseDraft().makeExpense() == nil)
+    }
+
+    @Test("Hatalı alanları bildirir")
+    func reportsProblems() {
+        #expect(draft(merchant: "  ").problems == [.missingMerchant])
+        #expect(draft(total: "0").problems == [.invalidTotal])
+        #expect(draft(total: "abc").problems == [.invalidTotal])
+        #expect(draft(vat: "abc").problems == [.invalidVAT])
+        #expect(draft(vat: "120").problems == [.vatNotBelowTotal])
+    }
+
+    @Test("Geçerli taslaktan harcama oluşturur")
+    func makesExpense() throws {
+        let expense = try #require(draft(merchant: " Bakkal ", total: "1.234,56", vat: "11,22").makeExpense())
+        #expect(expense.merchant == "Bakkal")
+        #expect(expense.total == Decimal(string: "1234.56"))
+        #expect(expense.vat == Decimal(string: "11.22"))
+    }
+
+    @Test("KDV boş bırakılabilir")
+    func vatIsOptional() throws {
+        let expense = try #require(draft().makeExpense())
+        #expect(expense.vat == nil)
+    }
+
+    @Test("Hatalı düzenleme kayıtlı harcamayı değiştirmez")
+    func invalidEditLeavesExpenseUntouched() {
+        let expense = Expense(merchant: "Bakkal", date: .now, total: 50, category: .groceries)
+        var edited = ExpenseDraft(expense)
+        edited.merchant = "Kafe"
+        edited.totalText = ""
+        #expect(edited.apply(to: expense) == false)
+        #expect(expense.merchant == "Bakkal")
+        #expect(expense.total == 50)
+    }
+
+    @Test("Düzenleme tüm alanları günceller")
+    func validEditUpdatesExpense() {
+        let expense = Expense(merchant: "Bakkal", date: .now, total: 50, vat: 5, category: .groceries)
+        let newDate = Date(timeIntervalSince1970: 1_750_000_000)
+        var edited = ExpenseDraft(expense)
+        edited.merchant = "Kafe"
+        edited.date = newDate
+        edited.totalText = "75,25"
+        edited.vatText = ""
+        edited.category = .dining
+        #expect(edited.apply(to: expense))
+        #expect(expense.merchant == "Kafe")
+        #expect(expense.date == newDate)
+        #expect(expense.total == Decimal(string: "75.25"))
+        #expect(expense.vat == nil)
+        #expect(expense.category == .dining)
+    }
+}
