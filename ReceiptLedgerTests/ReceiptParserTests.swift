@@ -51,4 +51,31 @@ struct ReceiptParserTests {
     func leavesMissingDateEmpty() {
         #expect(ReceiptParser.parse(["FİŞ NO: 0042", "TOPLAM *1.247,40"]).date == nil)
     }
+
+    @Test("KDV toplamını farklı yazımlarla okur", arguments: [
+        "TOPKDV *32,22",
+        "TOPLAM KDV *32,22",
+        "KDV TOPLAM ₺32,22",
+        "Top. Kdv 32,22",
+    ])
+    func findsVAT(line: String) {
+        #expect(ReceiptParser.parse([line]).vat == Decimal(string: "32.22"))
+    }
+
+    @Test("KDV dahil toplamı KDV sanmaz", arguments: [
+        "KDV DAHİL TOPLAM *247,40",
+        "TOPLAM (KDV DAHIL) *247,40",
+    ])
+    func separatesTotalIncludingVAT(line: String) {
+        let receipt = ReceiptParser.parse(["KDV HARİÇ TOPLAM *215,18", line, "TOPKDV *32,22"])
+        #expect(receipt.total == Decimal(string: "247.40"))
+        #expect(receipt.vat == Decimal(string: "32.22"))
+    }
+
+    @Test("KDV yoksa boş bırakır")
+    func leavesMissingVATEmpty() {
+        let receipt = ReceiptParser.parse(["TOPLAM *50,00"])
+        #expect(receipt.total == 50)
+        #expect(receipt.vat == nil)
+    }
 }
