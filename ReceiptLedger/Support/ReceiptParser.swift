@@ -70,17 +70,23 @@ enum ReceiptParser {
         return nil
     }
 
-    /// "TOPLAM" or "KDV DAHIL TOPLAM", but not "ARA TOPLAM" or "TOPLAM KDV".
+    /// "TOPLAM", "TOP" or "KDV DAHIL TOPLAM", but not "ARA TOPLAM" or "TOPLAM KDV".
     private static func isTotalLine(_ line: String) -> Bool {
         if line.contains("KDV") {
             return line.contains("TOPLAM") && line.contains("DAHIL")
         }
-        return line.hasPrefix("TOPLAM")
+        return line.hasPrefix("TOPLAM") || hasOnlyAmount(line, after: "TOP")
     }
 
-    /// "TOPKDV", "TOPLAM KDV" or "KDV TOPLAM", but not a total that includes or excludes VAT.
+    /// "TOPKDV", "TOPLAM KDV", "KDV TOPLAM" or "KDV", but not a total that includes or excludes VAT.
     private static func isVATLine(_ line: String) -> Bool {
-        line.contains("KDV") && line.contains("TOP") && !line.contains("DAHIL") && !line.contains("HARIC")
+        if line.contains("DAHIL") || line.contains("HARIC") { return false }
+        return (line.contains("KDV") && line.contains("TOP")) || hasOnlyAmount(line, after: "KDV")
+    }
+
+    /// True for "TOP *4,50", but not for a product such as "TOP KEK *15,00" or a single rate such as "KDV %10 *4,09".
+    private static func hasOnlyAmount(_ line: String, after label: String) -> Bool {
+        line.hasPrefix(label) && !line.dropFirst(label.count).contains { $0.isLetter || $0 == "%" }
     }
 
     /// "TOPLAM *247,40" -> 247.40

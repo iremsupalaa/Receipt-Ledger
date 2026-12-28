@@ -99,4 +99,26 @@ struct ReceiptParserTests {
         let receipt = ReceiptParser.parse(["TARİH: 27.12.2026", "EKMEK %1 *15,00", "TOPLAM *15,00"])
         #expect(receipt.merchant == nil)
     }
+
+    @Test("Kısaltılmış TOP ve KDV etiketlerini okur")
+    func readsShortLabels() {
+        let receipt = ReceiptParser.parse([
+            "ÖRNEK BAKKAL", "ÇİÇEK SOKAK NO:3", "TEL:02120000000", "27-12-26 09:16", "FİŞ NO:6",
+            "GIDA %10 * 45,00", "KDV *4,09", "TOP *45,00", "NAKİT * 45,00",
+        ])
+        #expect(receipt == ParsedReceipt(
+            merchant: "ÖRNEK BAKKAL", date: december27, total: 45, vat: Decimal(string: "4.09")
+        ))
+    }
+
+    @Test("TOP ile başlayan ürünü toplam sanmaz")
+    func ignoresProductStartingWithTop() {
+        #expect(ReceiptParser.parse(["TOP KEK *15,00", "TOPLAM *60,00"]).total == 60)
+    }
+
+    @Test("Tek oranın KDV'sini toplam KDV sanmaz")
+    func ignoresVATOfSingleRate() {
+        let receipt = ReceiptParser.parse(["KDV %10 *4,09", "KDV %20 *10,00", "TOPKDV *14,09"])
+        #expect(receipt.vat == Decimal(string: "14.09"))
+    }
 }
