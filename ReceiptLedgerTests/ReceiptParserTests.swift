@@ -1,10 +1,3 @@
-//
-//  ReceiptParserTests.swift
-//  ReceiptLedger
-//
-//  Created by İremsu Pala on 28.12.2026.
-//
-
 import Foundation
 import Testing
 @testable import ReceiptLedger
@@ -23,6 +16,10 @@ struct ReceiptParserTests {
         "KREDİ KARTI *247,40",
     ]
 
+    private let december27 = DateComponents(
+        calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 27
+    ).date
+
     @Test("Market fişinden toplamı bulur")
     func findsTotal() {
         let receipt = ReceiptParser.parse(marketReceipt)
@@ -33,5 +30,25 @@ struct ReceiptParserTests {
     func ignoresVATTotalLine() {
         let receipt = ReceiptParser.parse(["TOPLAM KDV *32,22", "TOPLAM *247,40"])
         #expect(receipt.total == Decimal(string: "247.40"))
+    }
+
+    @Test("Tarihi farklı yazımlarla okur", arguments: [
+        "TARİH: 27.12.2026 SAAT: 18:42",
+        "27/12/2026 18:42",
+        "TARİH:27-12-26",
+    ])
+    func findsDate(line: String) {
+        #expect(ReceiptParser.parse([line]).date == december27)
+    }
+
+    @Test("Takvimde olmayan tarihi atlar")
+    func skipsImpossibleDate() {
+        let receipt = ReceiptParser.parse(["TARİH: 31.02.2026", "27.12.2026 18:42"])
+        #expect(receipt.date == december27)
+    }
+
+    @Test("Tarih yoksa boş bırakır")
+    func leavesMissingDateEmpty() {
+        #expect(ReceiptParser.parse(["FİŞ NO: 0042", "TOPLAM *1.247,40"]).date == nil)
     }
 }
