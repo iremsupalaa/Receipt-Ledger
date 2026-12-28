@@ -3,18 +3,39 @@ import Foundation
 enum ReceiptParser {
     private static let locale = Locale(identifier: "tr_TR")
 
+    /// Words found in receipt headings and details, never in the line that names the merchant.
+    private static let nonMerchantWords: Set<String> = [
+        "GELDINIZ", "HOSGELDINIZ", "TARIH", "SAAT", "FIS", "FISI", "FATURA",
+        "VERGI", "VKN", "TCKN", "MERSIS", "TEL",
+    ]
+
     static func parse(_ lines: [String]) -> ParsedReceipt {
-        let lines = lines.map(normalized)
+        let normalizedLines = lines.map(normalized)
         return ParsedReceipt(
-            date: findDate(in: lines),
-            total: findTotal(in: lines),
-            vat: findVAT(in: lines)
+            merchant: findMerchant(in: lines),
+            date: findDate(in: normalizedLines),
+            total: findTotal(in: normalizedLines),
+            vat: findVAT(in: normalizedLines)
         )
     }
 
     /// "Kdv Dahil" and "KDV DAHİL" both become "KDV DAHIL", because many receipts print without Turkish letters.
     private static func normalized(_ line: String) -> String {
         line.uppercased(with: locale).folding(options: .diacriticInsensitive, locale: locale)
+    }
+
+    /// The first line near the top that looks like a name, spelled as it is printed.
+    private static func findMerchant(in lines: [String]) -> String? {
+        lines.prefix(5)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first(where: isMerchantLine)
+    }
+
+    private static func isMerchantLine(_ line: String) -> Bool {
+        let text = normalized(line)
+        let words = text.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let hasPrice = text.contains(/\d,\d{2}/)
+        return text.filter(\.isLetter).count >= 3 && !hasPrice && nonMerchantWords.isDisjoint(with: words)
     }
 
     /// The first real date on the receipt, such as 27.12.2026, 27/12/2026 or 27-12-26.

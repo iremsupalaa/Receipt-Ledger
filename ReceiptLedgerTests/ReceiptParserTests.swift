@@ -20,10 +20,14 @@ struct ReceiptParserTests {
         calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 27
     ).date
 
-    @Test("Market fişinden toplamı bulur")
-    func findsTotal() {
-        let receipt = ReceiptParser.parse(marketReceipt)
-        #expect(receipt.total == Decimal(string: "247.40"))
+    @Test("Market fişinin tüm alanlarını okur")
+    func readsWholeReceipt() {
+        #expect(ReceiptParser.parse(marketReceipt) == ParsedReceipt(
+            merchant: "ÖRNEK MARKET A.Ş.",
+            date: december27,
+            total: Decimal(string: "247.40"),
+            vat: Decimal(string: "32.22")
+        ))
     }
 
     @Test("TOPLAM KDV satırını toplam sanmaz")
@@ -77,5 +81,22 @@ struct ReceiptParserTests {
         let receipt = ReceiptParser.parse(["TOPLAM *50,00"])
         #expect(receipt.total == 50)
         #expect(receipt.vat == nil)
+    }
+
+    @Test("Market adından önceki başlıkları atlar")
+    func skipsHeadingsBeforeMerchant() {
+        let receipt = ReceiptParser.parse(["***", "HOŞ GELDİNİZ", "E-ARŞİV FATURA", " Örnek Kafe ", "TEL: 0212 000 00 00"])
+        #expect(receipt.merchant == "Örnek Kafe")
+    }
+
+    @Test("OFİS kelimesini FİŞ sanmaz")
+    func matchesWholeWordsInMerchant() {
+        #expect(ReceiptParser.parse(["ÖRNEK OFİS KIRTASİYE"]).merchant == "ÖRNEK OFİS KIRTASİYE")
+    }
+
+    @Test("Market adı yoksa boş bırakır")
+    func leavesMissingMerchantEmpty() {
+        let receipt = ReceiptParser.parse(["TARİH: 27.12.2026", "EKMEK %1 *15,00", "TOPLAM *15,00"])
+        #expect(receipt.merchant == nil)
     }
 }
