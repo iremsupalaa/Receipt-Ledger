@@ -8,7 +8,7 @@
 import CoreGraphics
 
 /// A piece of text found in a photo. `box` runs from 0 to 1 in both directions, starting at the top left.
-struct RecognizedText: Equatable {
+nonisolated struct RecognizedText: Equatable {
     var text: String
     var box: CGRect
 }
