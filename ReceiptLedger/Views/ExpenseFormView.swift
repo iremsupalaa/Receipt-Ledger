@@ -31,36 +31,42 @@ struct ExpenseFormView: View {
         NavigationStack {
             Form {
                 Section {
-                    markedIfUnread(.merchant, "Fişten okunamadı, elle yaz.") {
-                        TextField("İşletme adı", text: $draft.merchant)
-                            .textInputAutocapitalization(.words)
-                            .focused($focusedField, equals: .merchant)
-                    }
-                    markedIfUnread(.date, "Fişten okunamadı, bugün yazıldı.") {
-                        DatePicker("Tarih", selection: $draft.date, in: ...Date.now, displayedComponents: .date)
-                    }
-                    Picker("Kategori", selection: $draft.category) {
-                        ForEach(ExpenseCategory.allCases) { category in
-                            Label(category.title, systemImage: category.symbolName).tag(category)
-                        }
+                    totalField
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                } footer: {
+                    if let amountMessage {
+                        Text(amountMessage)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
                     }
                 }
 
                 Section {
-                    markedIfUnread(.total, "Fişten okunamadı, elle yaz.") {
-                        amountField("Toplam", text: $draft.totalText, field: .total)
+                    markedIfUnread(.merchant, "Fişten okunamadı, elle yaz.") {
+                        TextField("İşletme adı", text: $draft.merchant)
+                            .font(.title3.weight(.semibold))
+                            .textInputAutocapitalization(.words)
+                            .focused($focusedField, equals: .merchant)
+                    }
+                    CategoryPicker(selection: $draft.category)
+                        .padding(.vertical, 6)
+                }
+                .listRowBackground(Theme.paper)
+
+                Section {
+                    markedIfUnread(.date, "Fişten okunamadı, bugün yazıldı.") {
+                        DatePicker("Tarih", selection: $draft.date, in: ...Date.now, displayedComponents: .date)
                     }
                     markedIfUnread(.vat, "Fişten okunamadı, fişte varsa yaz.") {
-                        amountField("KDV (isteğe bağlı)", text: $draft.vatText, field: .vat)
-                    }
-                } header: {
-                    Text("Tutar")
-                } footer: {
-                    if let amountMessage {
-                        Text(amountMessage).foregroundStyle(.red)
+                        vatField
                     }
                 }
+                .listRowBackground(Theme.paper)
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .listSectionSpacing(16)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(expense == nil ? "Yeni harcama" : "Harcamayı düzenle")
             .navigationBarTitleDisplayMode(.inline)
@@ -97,28 +103,62 @@ struct ExpenseFormView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             content()
-            if draft.unreadFields.contains(field) {
-                HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .accessibilityHidden(true)
-                    Text(note)
-                        .foregroundStyle(.secondary)
-                }
-                .font(.footnote)
-            }
+            if draft.unreadFields.contains(field) { unreadNote(note) }
         }
     }
 
-    private func amountField(_ title: String, text: Binding<String>, field: ExpenseDraft.Field) -> some View {
-        LabeledContent(title) {
+    private func unreadNote(_ note: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text(note)
+                .foregroundStyle(Theme.fadedInk)
+        }
+        .font(.footnote)
+    }
+
+    /// The amount comes first and largest, because it is the value worth checking.
+    private var totalField: some View {
+        VStack(spacing: 6) {
+            Text("Toplam")
+                .font(.headline)
+                .foregroundStyle(Theme.fadedInk)
+                .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("₺")
+                    .foregroundStyle(Theme.fadedInk)
+                    .accessibilityHidden(true)
+                TextField("0,00", text: $draft.totalText)
+                    .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: .total)
+                    .fixedSize()
+                    .accessibilityLabel("Toplam")
+            }
+            .font(.largeTitle.weight(.heavy))
+            .fontWidth(.expanded)
+            .foregroundStyle(Theme.ink)
+            // Already large. Growing further would push the digits off the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            if draft.unreadFields.contains(.total) {
+                unreadNote("Fişten okunamadı, elle yaz.")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+        .onTapGesture { focusedField = .total }
+    }
+
+    private var vatField: some View {
+        LabeledContent("KDV (isteğe bağlı)") {
             HStack(spacing: 4) {
-                TextField("0,00", text: text)
+                TextField("0,00", text: $draft.vatText)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
-                    .focused($focusedField, equals: field)
+                    .focused($focusedField, equals: .vat)
                 Text("₺")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.fadedInk)
                     .accessibilityHidden(true)
             }
         }
@@ -151,6 +191,43 @@ struct ExpenseFormView: View {
             modelContext.rollback()
             saveFailed = true
         }
+    }
+}
+
+/// All categories at once, so picking one takes a single tap.
+private struct CategoryPicker: View {
+    @Binding var selection: ExpenseCategory
+    @ScaledMetric(relativeTo: .caption) private var columnWidth = 88.0
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 8)], spacing: 8) {
+            ForEach(ExpenseCategory.allCases) { category in
+                let isSelected = category == selection
+                Button {
+                    selection = category
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: category.symbolName)
+                            .font(.title3.weight(.semibold))
+                            .frame(minHeight: 26)
+                            .foregroundStyle(isSelected ? .white : category.color)
+                            .accessibilityHidden(true)
+                        Text(category.title)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isSelected ? .white : Theme.ink)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(isSelected ? category.color : Theme.ground, in: .rect(cornerRadius: 12))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .animation(.snappy(duration: 0.2), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Kategori")
     }
 }
 
