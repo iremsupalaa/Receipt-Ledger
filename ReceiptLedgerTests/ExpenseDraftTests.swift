@@ -69,4 +69,52 @@ struct ExpenseDraftTests {
         #expect(expense.vat == nil)
         #expect(expense.category == .dining)
     }
+
+    @Test("Okunan fiş taslağı doldurur")
+    func fillsFromReceipt() {
+        let date = Date(timeIntervalSince1970: 1_750_000_000)
+        let draft = ExpenseDraft(ParsedReceipt(
+            merchant: "Kafe", date: date, total: Decimal(string: "1234.5"), vat: 10
+        ))
+        #expect(draft.merchant == "Kafe")
+        #expect(draft.date == date)
+        #expect(draft.totalText == "1234,50")
+        #expect(draft.vatText == "10,00")
+        #expect(draft.isValid)
+    }
+
+    @Test("Okunamayan toplam doldurulmadan kaydedilemez")
+    func unreadTotalBlocksSaving() {
+        #expect(ExpenseDraft(ParsedReceipt(merchant: "Kafe")).problems == [.missingTotal])
+    }
+
+    @Test("Gelecekteki tarih yerine bugünü kullanır")
+    func replacesFutureDate() {
+        #expect(ExpenseDraft(ParsedReceipt(date: .distantFuture)).date <= .now)
+    }
+
+    @Test("Yalnızca okunamayan alanları işaretler")
+    func marksUnreadFields() {
+        #expect(ExpenseDraft(ParsedReceipt(merchant: "Kafe", total: 50)).unreadFields == [.date, .vat])
+        #expect(ExpenseDraft(ParsedReceipt(date: .distantFuture, total: 50, vat: 5)).unreadFields == [.merchant, .date])
+        #expect(ExpenseDraft().unreadFields.isEmpty)
+    }
+
+    @Test("Alan değişince işareti kalkar")
+    func editingClearsMark() {
+        var draft = ExpenseDraft(ParsedReceipt())
+        draft.merchant = "Kafe"
+        draft.totalText = "50"
+        #expect(draft.unreadFields == [.date, .vat])
+        draft.date = .distantPast
+        draft.vatText = "5"
+        #expect(draft.unreadFields.isEmpty)
+    }
+
+    @Test("Aynı değer yeniden yazılınca işaret kalır")
+    func sameValueKeepsMark() {
+        var draft = ExpenseDraft(ParsedReceipt())
+        draft.totalText = ""
+        #expect(draft.unreadFields.contains(.total))
+    }
 }

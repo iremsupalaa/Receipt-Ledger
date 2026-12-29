@@ -10,11 +10,7 @@ struct ExpenseFormView: View {
     private let original: ExpenseDraft
     @State private var draft: ExpenseDraft
     @State private var saveFailed = false
-    @FocusState private var focusedField: Field?
-
-    private enum Field {
-        case merchant, total, vat
-    }
+    @FocusState private var focusedField: ExpenseDraft.Field?
 
     init(expense: Expense? = nil) {
         let draft = expense.map(ExpenseDraft.init) ?? ExpenseDraft()
@@ -23,14 +19,25 @@ struct ExpenseFormView: View {
         _draft = State(initialValue: draft)
     }
 
+    /// Starts a new expense with the values read from a receipt.
+    init(receipt: ParsedReceipt) {
+        expense = nil
+        original = ExpenseDraft()
+        _draft = State(initialValue: ExpenseDraft(receipt))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("İşletme adı", text: $draft.merchant)
-                        .textInputAutocapitalization(.words)
-                        .focused($focusedField, equals: .merchant)
-                    DatePicker("Tarih", selection: $draft.date, in: ...Date.now, displayedComponents: .date)
+                    markedIfUnread(.merchant, "Fişten okunamadı, elle yaz.") {
+                        TextField("İşletme adı", text: $draft.merchant)
+                            .textInputAutocapitalization(.words)
+                            .focused($focusedField, equals: .merchant)
+                    }
+                    markedIfUnread(.date, "Fişten okunamadı, bugün yazıldı.") {
+                        DatePicker("Tarih", selection: $draft.date, in: ...Date.now, displayedComponents: .date)
+                    }
                     Picker("Kategori", selection: $draft.category) {
                         ForEach(ExpenseCategory.allCases) { category in
                             Label(category.title, systemImage: category.symbolName).tag(category)
@@ -39,8 +46,12 @@ struct ExpenseFormView: View {
                 }
 
                 Section {
-                    amountField("Toplam", text: $draft.totalText, field: .total)
-                    amountField("KDV (isteğe bağlı)", text: $draft.vatText, field: .vat)
+                    markedIfUnread(.total, "Fişten okunamadı, elle yaz.") {
+                        amountField("Toplam", text: $draft.totalText, field: .total)
+                    }
+                    markedIfUnread(.vat, "Fişten okunamadı, fişte varsa yaz.") {
+                        amountField("KDV (isteğe bağlı)", text: $draft.vatText, field: .vat)
+                    }
                 } header: {
                     Text("Tutar")
                 } footer: {
@@ -74,7 +85,28 @@ struct ExpenseFormView: View {
         .interactiveDismissDisabled(draft != original)
     }
 
-    private func amountField(_ title: String, text: Binding<String>, field: Field) -> some View {
+    /// Shows a note under the field until the user changes it.
+    private func markedIfUnread(
+        _ field: ExpenseDraft.Field,
+        _ note: String,
+        @ViewBuilder content: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            content()
+            if draft.unreadFields.contains(field) {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    Text(note)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.footnote)
+            }
+        }
+    }
+
+    private func amountField(_ title: String, text: Binding<String>, field: ExpenseDraft.Field) -> some View {
         LabeledContent(title) {
             HStack(spacing: 4) {
                 TextField("0,00", text: text)
