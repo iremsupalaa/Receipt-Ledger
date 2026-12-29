@@ -8,16 +8,21 @@ struct ExpenseDraft: Equatable {
 
     var merchant = "" { didSet { markRead(.merchant, if: merchant != oldValue) } }
     var date = Date.now { didSet { markRead(.date, if: date != oldValue) } }
-    var category = ExpenseCategory.groceries
+    var category = Self.defaultCategory { didSet { isCategoryChosen = true } }
     var totalText = "" { didSet { markRead(.total, if: totalText != oldValue) } }
     var vatText = "" { didSet { markRead(.vat, if: vatText != oldValue) } }
 
     /// Fields the scan couldn't read. A field leaves the set as soon as its value is changed.
     private(set) var unreadFields: Set<Field> = []
 
+    private static let defaultCategory = ExpenseCategory.groceries
+    /// Once the user has picked a category, suggestions no longer change it.
+    private var isCategoryChosen = false
+
     init() {}
 
     init(_ expense: Expense) {
+        isCategoryChosen = true
         merchant = expense.merchant
         date = expense.date
         category = expense.category
@@ -48,6 +53,12 @@ struct ExpenseDraft: Equatable {
         } else {
             unreadFields.insert(.vat)
         }
+    }
+    /// Goes back to the default category when there is nothing to suggest.
+    mutating func suggest(_ suggestion: ExpenseCategory?) {
+        guard !isCategoryChosen else { return }
+        category = suggestion ?? Self.defaultCategory
+        isCategoryChosen = false
     }
 
     enum Problem: Equatable {
