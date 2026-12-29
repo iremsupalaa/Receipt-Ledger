@@ -11,7 +11,7 @@ import VisionKit
 
 /// Apple's document camera. It finds the edges of the receipt and straightens the photo by itself.
 struct ReceiptCamera: UIViewControllerRepresentable {
-    /// `false` in the simulator, which has no camera.
+    /// `false` on devices that can't scan documents.
     static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
 
     /// Gets the photo, or `nil` when the user cancels.

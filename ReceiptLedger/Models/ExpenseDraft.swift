@@ -2,11 +2,18 @@ import Foundation
 
 /// Editable form values. Nothing reaches the stored `Expense` until the draft is valid and saved.
 struct ExpenseDraft: Equatable {
-    var merchant = ""
-    var date = Date.now
+    enum Field {
+        case merchant, date, total, vat
+    }
+
+    var merchant = "" { didSet { markRead(.merchant, if: merchant != oldValue) } }
+    var date = Date.now { didSet { markRead(.date, if: date != oldValue) } }
     var category = ExpenseCategory.groceries
-    var totalText = ""
-    var vatText = ""
+    var totalText = "" { didSet { markRead(.total, if: totalText != oldValue) } }
+    var vatText = "" { didSet { markRead(.vat, if: vatText != oldValue) } }
+
+    /// Fields the scan couldn't read. A field leaves the set as soon as its value is changed.
+    private(set) var unreadFields: Set<Field> = []
 
     init() {}
 
@@ -20,11 +27,27 @@ struct ExpenseDraft: Equatable {
 
     /// Fields the scan couldn't read stay empty, so they have to be filled in before saving.
     init(_ receipt: ParsedReceipt) {
-        merchant = receipt.merchant ?? ""
-        // The form doesn't accept future dates, so a misread one falls back to today.
-        date = min(receipt.date ?? .now, .now)
-        totalText = receipt.total.map(TurkishAmount.editingText) ?? ""
-        vatText = receipt.vat.map(TurkishAmount.editingText) ?? ""
+        if let merchant = receipt.merchant {
+            self.merchant = merchant
+        } else {
+            unreadFields.insert(.merchant)
+        }
+        // A future date must be a misread one. The form shows today instead.
+        if let date = receipt.date, date <= .now {
+            self.date = date
+        } else {
+            unreadFields.insert(.date)
+        }
+        if let total = receipt.total {
+            totalText = TurkishAmount.editingText(for: total)
+        } else {
+            unreadFields.insert(.total)
+        }
+        if let vat = receipt.vat {
+            vatText = TurkishAmount.editingText(for: vat)
+        } else {
+            unreadFields.insert(.vat)
+        }
     }
 
     enum Problem: Equatable {
@@ -79,6 +102,10 @@ struct ExpenseDraft: Equatable {
         expense.vat = TurkishAmount.parse(vatText)
         expense.category = category
         return true
+    }
+
+    private mutating func markRead(_ field: Field, if changed: Bool) {
+        if changed { unreadFields.remove(field) }
     }
 
     private var trimmedMerchant: String {

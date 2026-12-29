@@ -92,4 +92,29 @@ struct ExpenseDraftTests {
     func replacesFutureDate() {
         #expect(ExpenseDraft(ParsedReceipt(date: .distantFuture)).date <= .now)
     }
+
+    @Test("Yalnızca okunamayan alanları işaretler")
+    func marksUnreadFields() {
+        #expect(ExpenseDraft(ParsedReceipt(merchant: "Kafe", total: 50)).unreadFields == [.date, .vat])
+        #expect(ExpenseDraft(ParsedReceipt(date: .distantFuture, total: 50, vat: 5)).unreadFields == [.merchant, .date])
+        #expect(ExpenseDraft().unreadFields.isEmpty)
+    }
+
+    @Test("Alan değişince işareti kalkar")
+    func editingClearsMark() {
+        var draft = ExpenseDraft(ParsedReceipt())
+        draft.merchant = "Kafe"
+        draft.totalText = "50"
+        #expect(draft.unreadFields == [.date, .vat])
+        draft.date = .distantPast
+        draft.vatText = "5"
+        #expect(draft.unreadFields.isEmpty)
+    }
+
+    @Test("Aynı değer yeniden yazılınca işaret kalır")
+    func sameValueKeepsMark() {
+        var draft = ExpenseDraft(ParsedReceipt())
+        draft.totalText = ""
+        #expect(draft.unreadFields.contains(.total))
+    }
 }
