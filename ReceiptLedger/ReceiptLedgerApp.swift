@@ -10,3 +10,4 @@ struct ReceiptLedgerApp: App {
         .modelContainer(for: Expense.self)
     }
 }
+
