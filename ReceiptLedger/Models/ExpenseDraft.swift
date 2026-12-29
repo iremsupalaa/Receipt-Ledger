@@ -18,6 +18,15 @@ struct ExpenseDraft: Equatable {
         vatText = expense.vat.map(TurkishAmount.editingText) ?? ""
     }
 
+    /// Fields the scan couldn't read stay empty, so they have to be filled in before saving.
+    init(_ receipt: ParsedReceipt) {
+        merchant = receipt.merchant ?? ""
+        // The form doesn't accept future dates, so a misread one falls back to today.
+        date = min(receipt.date ?? .now, .now)
+        totalText = receipt.total.map(TurkishAmount.editingText) ?? ""
+        vatText = receipt.vat.map(TurkishAmount.editingText) ?? ""
+    }
+
     enum Problem: Equatable {
         case missingMerchant
         case missingTotal

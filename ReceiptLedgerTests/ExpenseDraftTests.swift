@@ -69,4 +69,27 @@ struct ExpenseDraftTests {
         #expect(expense.vat == nil)
         #expect(expense.category == .dining)
     }
+
+    @Test("Okunan fiş taslağı doldurur")
+    func fillsFromReceipt() {
+        let date = Date(timeIntervalSince1970: 1_750_000_000)
+        let draft = ExpenseDraft(ParsedReceipt(
+            merchant: "Kafe", date: date, total: Decimal(string: "1234.5"), vat: 10
+        ))
+        #expect(draft.merchant == "Kafe")
+        #expect(draft.date == date)
+        #expect(draft.totalText == "1234,50")
+        #expect(draft.vatText == "10,00")
+        #expect(draft.isValid)
+    }
+
+    @Test("Okunamayan toplam doldurulmadan kaydedilemez")
+    func unreadTotalBlocksSaving() {
+        #expect(ExpenseDraft(ParsedReceipt(merchant: "Kafe")).problems == [.missingTotal])
+    }
+
+    @Test("Gelecekteki tarih yerine bugünü kullanır")
+    func replacesFutureDate() {
+        #expect(ExpenseDraft(ParsedReceipt(date: .distantFuture)).date <= .now)
+    }
 }

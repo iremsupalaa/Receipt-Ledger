@@ -23,6 +23,13 @@ struct ExpenseFormView: View {
         _draft = State(initialValue: draft)
     }
 
+    /// Starts a new expense with the values read from a receipt.
+    init(receipt: ParsedReceipt) {
+        expense = nil
+        original = ExpenseDraft()
+        _draft = State(initialValue: ExpenseDraft(receipt))
+    }
+
     var body: some View {
         NavigationStack {
             Form {

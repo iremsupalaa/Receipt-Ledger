@@ -1,10 +1,3 @@
-//
-//  ReceiptScanner.swift
-//  ReceiptLedger
-//
-//  Created by İremsu Pala on 28.12.2026.
-//
-
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -12,6 +5,18 @@ import Vision
 
 /// Reads a photo of a receipt. Everything happens on the device; the photo is never sent anywhere.
 enum ReceiptScanner {
+    /// Reads an image file, turning it upright first if the camera was held sideways.
+    static func scan(_ photo: Data) async throws -> ParsedReceipt {
+        guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { throw CocoaError(.fileReadCorruptFile) }
+
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let orientation = (properties?[kCGImagePropertyOrientation] as? UInt32)
+            .flatMap(CGImagePropertyOrientation.init) ?? .up
+        return try await scan(image, orientation: orientation)
+    }
+
     static func scan(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) async throws -> ParsedReceipt {
         let pieces = try await recognizeText(in: image, orientation: orientation)
         return ReceiptParser.parse(TextLineMerger.lines(from: pieces))

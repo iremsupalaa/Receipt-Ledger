@@ -1,11 +1,3 @@
-//
-//  ReceiptScannerTests.swift
-//  ReceiptLedger
-//
-//  Created by İremsu Pala on 28.12.2026.
-//
-
-
 import Foundation
 import Testing
 import UIKit
@@ -48,6 +40,29 @@ struct ReceiptScannerTests {
             total: Decimal(string: "247.40"),
             vat: Decimal(string: "32.22")
         ))
+    }
+
+    @Test("Ters çekilmiş fotoğrafı düzeltip okur")
+    func scansUpsideDownPhoto() async throws {
+        let upright = UIImage(cgImage: try receiptImage([("TOPKDV", "*32,22"), ("TOPLAM", "*247,40")]))
+        let turned = UIGraphicsImageRenderer(size: upright.size).image { context in
+            context.cgContext.translateBy(x: upright.size.width, y: upright.size.height)
+            context.cgContext.rotate(by: .pi)
+            upright.draw(at: .zero)
+        }
+        let pixels = try #require(turned.cgImage)
+        let photo = try #require(UIImage(cgImage: pixels, scale: 1, orientation: .down).jpegData(compressionQuality: 0.9))
+
+        let receipt = try await ReceiptScanner.scan(photo)
+        #expect(receipt.total == Decimal(string: "247.40"))
+        #expect(receipt.vat == Decimal(string: "32.22"))
+    }
+
+    @Test("Resim olmayan dosyada hata verir")
+    func rejectsInvalidPhoto() async {
+        await #expect(throws: CocoaError.self) {
+            try await ReceiptScanner.scan(Data("fiş".utf8))
+        }
     }
 
     @Test("Boş resimde hiçbir alan bulmaz")
