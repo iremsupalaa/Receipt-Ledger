@@ -5,6 +5,7 @@ import SwiftUI
 struct ExpenseFormView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Query private var expenses: [Expense]
 
     private let expense: Expense?
     private let original: ExpenseDraft
@@ -82,7 +83,10 @@ struct ExpenseFormView: View {
                 Text("Yazdıkların duruyor. Yeniden kaydetmeyi dene.")
             }
         }
-        .interactiveDismissDisabled(draft != original)
+        .interactiveDismissDisabled(draft != original)        // `initial` covers a merchant that was read from a receipt.
+        .onChange(of: draft.merchant, initial: true) {
+            draft.suggest(CategorySuggester.category(for: draft.merchant, history: expenses))
+        }
     }
 
     /// Shows a note under the field until the user changes it.

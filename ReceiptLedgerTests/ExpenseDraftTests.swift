@@ -117,4 +117,27 @@ struct ExpenseDraftTests {
         draft.totalText = ""
         #expect(draft.unreadFields.contains(.total))
     }
+    
+    @Test("Önerilen kategori ada göre değişir")
+    func followsSuggestions() {
+        var draft = ExpenseDraft()
+        draft.suggest(.health)
+        #expect(draft.category == .health)
+        draft.suggest(.fuel)
+        #expect(draft.category == .fuel)
+        draft.suggest(nil)
+        #expect(draft.category == .groceries)
+    }
+
+    @Test("Öneri, seçilmiş kategoriyi değiştirmez")
+    func keepsChosenCategory() {
+        var new = ExpenseDraft()
+        new.category = .clothing
+        new.suggest(.health)
+        #expect(new.category == .clothing)
+
+        var edited = ExpenseDraft(Expense(merchant: "Bakkal", date: .now, total: 10, category: .bills))
+        edited.suggest(.groceries)
+        #expect(edited.category == .bills)
+    }
 }
