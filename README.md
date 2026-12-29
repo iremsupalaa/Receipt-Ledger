@@ -4,9 +4,9 @@ An iOS app that reads Turkish receipts and keeps track of your spending. Take a 
 
 The interface is in Turkish. "Fiş Defteri" means "receipt ledger".
 
-| Expenses | Read from a receipt | Monthly summary |
-| :---: | :---: | :---: |
-| <img src="docs/images/expenses.png" width="240" alt="List of expenses with merchant, date, and amount"> | <img src="docs/images/scan.png" width="240" alt="New expense form filled in from a pharmacy receipt"> | <img src="docs/images/summary.png" width="240" alt="Monthly total, six-month bar chart, and category breakdown"> |
+| Expenses | Read from a receipt | Monthly summary | Dark theme |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/expenses.png" width="200" alt="Expenses grouped by day under this month's total"> | <img src="docs/images/scan.png" width="200" alt="New expense form filled in from a pharmacy receipt"> | <img src="docs/images/summary.png" width="200" alt="Six-month bar chart above a paper receipt with the month's total and categories"> | <img src="docs/images/dark.png" width="200" alt="The list of expenses in the dark theme"> |
 
 The screenshots show sample data.
 
@@ -14,8 +14,9 @@ The screenshots show sample data.
 
 - **Receipt scanning:** reads the merchant, date, total, and VAT with the camera or from a photo. A field that can't be read is marked in the form, not guessed.
 - **Category suggestions:** uses the category you last saved for the same merchant, or a word in the name. For example, "Eczanesi" (pharmacy) suggests health.
-- **Monthly summary:** shows the month's total, the VAT on its receipts, and the share of each category. Tap a bar in the chart to switch months.
+- **Monthly summary:** shows the month's total, the VAT on its receipts, and the share of each category. Tap a bar in the chart to switch months, or a category to see its expenses.
 - **Manual entry:** lets you add, edit, and delete expenses without a receipt.
+- **Light and dark themes:** follow the iPhone's setting, or choose a theme in the app.
 
 ## How a receipt becomes an expense
 
@@ -49,13 +50,13 @@ You need Xcode 26 or later. The app supports iPhones with iOS 17 or later.
 2. Select an iPhone simulator and press **⌘R**.
 3. To run the tests, press **⌘U**.
 
-The simulator has no camera. Choose **+ → Fotoğraftan oku** to read a receipt from a photo instead.
+The simulator has no camera. Tap the photo button next to **Fiş okut** to read a receipt from a photo instead.
 
 ## Project structure
 
 | Folder | Contents |
 | --- | --- |
-| `ReceiptLedger/Models` | Stored expenses, the form draft, categories, and monthly totals |
+| `ReceiptLedger/Models` | Stored expenses, the form draft, categories, day and month totals, and the theme setting |
 | `ReceiptLedger/Support` | Text recognition, receipt parsing, Turkish amounts, and category suggestions |
 | `ReceiptLedger/Views` | SwiftUI screens and the document camera |
 | `ReceiptLedgerTests` | Unit tests |
